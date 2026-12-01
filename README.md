@@ -1,14 +1,14 @@
-# Xml2App
-Create your own native Android apps using Terminal + Android + Any AI — zero Android Studio or Gradle required.
+# Web2App
+Create your own native Android WebView apps using Terminal + Android — zero Android Studio or Gradle required.
 
 <hr>
 
-<h2> 🚀 What is Xml2App? </h2>
+<h2> 🌐 What is Web2App? </h2>
 
 <ul>
 
-<li> <strong> Xml2App </strong> is a lightweight, CLI-first native Android compilation pipeline built to run directly inside <strong> Termux </strong> on your Android smartphone.</li>
-<li>Instead of relying on heavy IDEs, Gradle daemons, or a PC, Xml2App orchestrates native Android SDK command-line tools (` <mark> <i> aapt2 </i> </mark> `, ` <mark> <i> javac </i> </mark> `, ` <mark> <i> d8 </i> </mark> `, ` <mark> <i> zipalign </i> </mark> `, and ` <mark> <i> apksigner </i> </mark> `) via modular Bash scripts to compile raw XML and Java source code into signed, installable ` <mark> <i> <u> .apk </u> </i> </mark> ` files in seconds.
+<li> <strong> Web2App </strong> is a lightweight, CLI-first native Android compilation pipeline built to run directly inside <strong> Termux </strong> on your Android smartphone.</li>
+<li>Instead of relying on heavy IDEs, Gradle daemons, or a PC, Web2App orchestrates native Android SDK command-line tools (` <mark> <i> aapt2 </i> </mark> `, ` <mark> <i> javac </i> </mark> `, ` <mark> <i> d8 </i> </mark> `, ` <mark> <i> zipalign </i> </mark> `, and ` <mark> <i> apksigner </i> </mark> `) via modular Bash scripts to package web assets (` <mark> <i> .html </i> </mark> `, ` <mark> <i> .css </i> </mark> `, ` <mark> <i> .js </i> </mark> `) and Java `WebView` source code into signed, installable ` <mark> <i> <u> .apk </u> </i> </mark> ` files in seconds.
 
 </ul>
 
@@ -27,11 +27,11 @@ Create your own native Android apps using Terminal + Android + Any AI — zero A
 
 <hr>
 
-<h2> 🤖 Using Xml2App with Any AI:- </h2>
-Xml2App is designed as an <mark> AI-native app builder workflow </mark> :
-<h3> 1. Describe Your App: </h3> Prompt any AI ( <mark> <i> Gemini </i> </mark> , <mark> <i> ChatGPT </i> </mark> , <mark> <i> Claude </i> </mark> , etc.) to generate a single-script `build.sh` containing your ` <u><strong>AndroidManifest.xml</strong></u>`, <u><strong>XML layouts/resources</strong></u>, and Java `<u><strong>Activity</strong></u>` classes.
-<h3> 2. Paste & Execute: </h3> Paste the generated script directly into your ` <mark> ~/Xml2App </mark> ` directory in Termux.
-<h3> 3. Instant APK: </h3> Run ` <mark> ./build.sh </mark> ` — the script automatically compiles resources, generates icons, builds DEX bytecode, signs the package, and exports the ready-to-install ` <mark> .apk </mark> ` straight to `<mark> /sdcard/Download/ </mark>`.
+<h2> 🌐 Using Web2App for Web-Coded Apps:- </h2>
+Web2App is built for turning your <mark> web-coded app </mark> (HTML, CSS, and JavaScript) into a standalone Android APK:
+<h3> 1. Prepare Your Web Code: </h3> Write or place your web project files (` <mark> ~/Web2App/web/ </mark> ` starting with ` <u><strong>index.html</strong></u>` along with your `<u><strong>CSS</strong></u>` and `<u><strong>JS</strong></u>` files).
+<h3> 2. Customize & Manage: </h3> Run ` <mark> web2app </mark> ` in Termux to manage files, change the app name, or set a custom app icon.
+<h3> 3. Compile to APK: </h3> Run ` <mark> ./build.sh </mark> ` — it bundles your web files into `assets/`, compiles resources and `WebView` Java code, signs the APK, and saves it to `<mark> /sdcard/Download/ </mark>`.
 
 <hr>
 
@@ -48,11 +48,11 @@ Xml2App is designed as an <mark> AI-native app builder workflow </mark> :
   <table border="3" align="center">
     <tr>
       <th> Clone Repo </th>
-      <th> git clone https://github.com/The-Learner-X/Xml2App.git </th>
+      <th> git clone https://github.com/The-Learner-X/Web2App.git </th>
     </tr>
     <tr>
       <th> Change Directory </th>
-      <th> cd Xml2App </th>
+      <th> cd Web2App </th>
     </tr>
     <tr>
       <th> run script </th>
@@ -74,13 +74,10 @@ Xml2App is designed as an <mark> AI-native app builder workflow </mark> :
     <th>For Compiling full APK.</th>
   </tr>
   <tr>
-    <th>xml2app</th>
+    <th>web2app</th>
     <th>To enter in interactive mode</th>
 
   </tr>
 </table>
 
-#bash #java #xml #termux #linux #Mobile-Application's
-
-
-update this script into Web2App.
+#bash #java #html #webview #termux #linux #Mobile-Application's
