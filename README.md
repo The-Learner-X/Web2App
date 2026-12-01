@@ -38,7 +38,7 @@ Web2App is built for turning your <mark> web-coded app </mark> (HTML, CSS, and J
 <h2> Folder Structure:- </h2>
 
 <p align="center" >
-  <img src="app-folder-structure.png" alt="app-folder-structure" width="60%" height="30%" />
+  <img src="Folder-Structure.png" alt="Web2App Folder Structure" width="60%" height="30%" />
 </p>
 
 <hr>
