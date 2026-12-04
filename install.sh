@@ -135,9 +135,11 @@ step() { echo -e "\n${C_STEP}▶ [$1]${C_RESET} ${C_BOLD}$2${C_RESET}"; }
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
-PACKAGE="com.my.webapp"
 if [ -f "$PROJECT_DIR/app_name.txt" ] && [ -s "$PROJECT_DIR/app_name.txt" ]; then
     APP_NAME="$(head -n 1 "$PROJECT_DIR/app_name.txt")"
+elif [ -f "$PROJECT_DIR/res/values/strings.xml" ]; then
+    APP_NAME="$(sed -n 's/.*<string name="app_name">\(.*\)<\/string>.*/\1/p' "$PROJECT_DIR/res/values/strings.xml" | head -n 1)"
+    APP_NAME="${APP_NAME:-Web App}"
 else
     APP_NAME="Web App"
 fi
@@ -187,12 +189,11 @@ fi
 echo -e "${C_OK}✔ SDK files verified.${C_RESET}"
 bar 1 10
 
-# Step 1: Workspace & Web Assets Prep (keeps web2app.jks, icon.png, web/, and version_code.txt)
-step "1/9" "Preparing build workspace and web assets..."
-rm -rf "$PROJECT_DIR/src" "$PROJECT_DIR/res" "$PROJECT_DIR/build"
-mkdir -p "$PROJECT_DIR/web" "$PROJECT_DIR/src/com/my/webapp" "$PROJECT_DIR/res/values" "$PROJECT_DIR/res/mipmap-hdpi" "$PROJECT_DIR/build/obj" "$PROJECT_DIR/build/gen" "$PROJECT_DIR/build/assets"
+# Step 1: Clean temporary build folder & stage web assets
+step "1/9" "Preparing build workspace and staging web assets..."
+rm -rf "$PROJECT_DIR/build"
 
-if [ ! -f "$PROJECT_DIR/web/index.html" ]; then
+if [ -z "$(find "$PROJECT_DIR/web" -maxdepth 2 -type f 2>/dev/null)" ]; then
     cat << 'WEB_DEFAULT' > "$PROJECT_DIR/web/index.html"
 <!DOCTYPE html>
 <html lang="en">
@@ -247,33 +248,46 @@ WEB_DEFAULT
 fi
 
 cp -r "$PROJECT_DIR/web/." "$PROJECT_DIR/build/assets/"
-echo -e "${C_OK}✔ Workspace & web assets staged in $(p "$PROJECT_DIR/build/assets").${C_RESET}"
+echo -e "${C_OK}✔ Web assets staged in $(p "$PROJECT_DIR/build/assets"); custom files preserved.${C_RESET}"
 bar 2 10
 
 # Step 2: App Icon
-step "2/9" "Generating app icon at $(p "$PROJECT_DIR/res/mipmap-hdpi/ic_launcher.png")..."
+step "2/9" "Checking app icon at $(p "$PROJECT_DIR/res/mipmap-hdpi/ic_launcher.png")..."
 if [ -f "$PROJECT_DIR/icon.png" ]; then
     cp "$PROJECT_DIR/icon.png" res/mipmap-hdpi/ic_launcher.png
-else
+    echo -e "${C_OK}✔ Applied custom icon from $(p 'icon.png').${C_RESET}"
+elif [ ! -f "res/mipmap-hdpi/ic_launcher.png" ]; then
     magick -size 72x72 xc:'#0f172a' -fill '#38bdf8' -gravity center -pointsize 32 -draw "text 0,0 'W'" res/mipmap-hdpi/ic_launcher.png
+    echo -e "${C_OK}✔ Default app icon created.${C_RESET}"
+else
+    echo -e "${C_OK}✔ Keeping existing $(p 'res/mipmap-hdpi/ic_launcher.png').${C_RESET}"
 fi
-echo -e "${C_OK}✔ App icon ready.${C_RESET}"
 bar 3 10
 
 # Step 3: Strings
-step "3/9" "Writing string resources to $(p "$PROJECT_DIR/res/values/strings.xml")..."
-cat << STRINGS > res/values/strings.xml
+step "3/9" "Checking string resources at $(p "$PROJECT_DIR/res/values/strings.xml")..."
+if [ -f "$PROJECT_DIR/app_name.txt" ] && [ -s "$PROJECT_DIR/app_name.txt" ]; then
+    cat << STRINGS > res/values/strings.xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">${APP_NAME}</string>
 </resources>
 STRINGS
-echo -e "${C_OK}✔ strings.xml generated ($(C_BOLD)${APP_NAME}${C_RESET}).${C_RESET}"
+elif [ ! -f "res/values/strings.xml" ]; then
+    cat << 'STRINGS' > res/values/strings.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Web App</string>
+</resources>
+STRINGS
+fi
+echo -e "${C_OK}✔ strings.xml ready (${C_BOLD}${APP_NAME}${C_RESET}).${C_RESET}"
 bar 4 10
 
-# Step 4: AndroidManifest.xml with dynamic versionCode
-step "4/9" "Writing manifest to $(p "$PROJECT_DIR/AndroidManifest.xml")..."
-cat << MANIFEST > AndroidManifest.xml
+# Step 4: AndroidManifest.xml
+step "4/9" "Preparing manifest at $(p "$PROJECT_DIR/AndroidManifest.xml")..."
+if [ ! -f "AndroidManifest.xml" ]; then
+    cat << MANIFEST > AndroidManifest.xml
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.my.webapp"
@@ -300,12 +314,17 @@ cat << MANIFEST > AndroidManifest.xml
     </application>
 </manifest>
 MANIFEST
-echo -e "${C_OK}✔ AndroidManifest.xml generated (versionCode=${VER_CODE}).${C_RESET}"
+else
+    sed -i -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"${VER_CODE}\"/" AndroidManifest.xml
+    sed -i -E "s/android:versionName=\"[^\"]+\"/android:versionName=\"${VER_NAME}\"/" AndroidManifest.xml
+fi
+echo -e "${C_OK}✔ AndroidManifest.xml ready (versionCode=${VER_CODE}).${C_RESET}"
 bar 5 10
 
 # Step 5: Java WebView Activity
-step "5/9" "Writing WebView activity to $(p "$PROJECT_DIR/src/com/my/webapp/MainActivity.java")..."
-cat << 'MAIN' > src/com/my/webapp/MainActivity.java
+step "5/9" "Checking WebView activity in $(p "$PROJECT_DIR/src/com/my/webapp/")..."
+if [ -z "$(find "$PROJECT_DIR/src" -name "*.java" 2>/dev/null)" ]; then
+    cat << 'MAIN' > src/com/my/webapp/MainActivity.java
 package com.my.webapp;
 
 import android.app.Activity;
@@ -345,7 +364,10 @@ public class MainActivity extends Activity {
     }
 }
 MAIN
-echo -e "${C_OK}✔ MainActivity.java written.${C_RESET}"
+    echo -e "${C_OK}✔ Default MainActivity.java written.${C_RESET}"
+else
+    echo -e "${C_OK}✔ Keeping existing Java sources in $(p 'src/').${C_RESET}"
+fi
 bar 6 10
 
 # Step 6: Compile & Link Resources + Java -> DEX + Assets
@@ -354,7 +376,10 @@ rm -f WebApp.apk
 
 aapt2 compile --dir res -o build/resources.zip
 aapt2 link -o build/unaligned.apk -I framework-res.apk --manifest AndroidManifest.xml build/resources.zip --java build/gen
-javac --release 11 -d build/obj -classpath android.jar:build/gen src/com/my/webapp/*.java build/gen/com/my/webapp/R.java
+
+JAVA_FILES=$(find "$PROJECT_DIR/src" -name "*.java")
+R_JAVA=$(find "$PROJECT_DIR/build/gen" -name "R.java" 2>/dev/null || true)
+javac --release 11 -d build/obj -classpath "android.jar:build/gen" $JAVA_FILES $R_JAVA
 
 JAVA_LIB_OPT=""
 if [ -d "$PREFIX/lib/jvm/java-17-openjdk" ]; then
