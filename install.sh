@@ -247,6 +247,7 @@ if [ -z "$(find "$PROJECT_DIR/web" -maxdepth 2 -type f 2>/dev/null)" ]; then
 WEB_DEFAULT
 fi
 
+mkdir -p "$PROJECT_DIR/build/assets"
 cp -r "$PROJECT_DIR/web/." "$PROJECT_DIR/build/assets/"
 echo -e "${C_OK}✔ Web assets staged in $(p "$PROJECT_DIR/build/assets"); custom files preserved.${C_RESET}"
 bar 2 10
