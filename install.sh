@@ -142,7 +142,17 @@ else
     APP_NAME="Web App"
 fi
 
-echo -e "${C_INFO}🚀 Building ${C_BOLD}${APP_NAME}${C_RESET}${C_INFO} (WebView APK) in${C_RESET} $(p "$PROJECT_DIR")${C_INFO}...${C_RESET}"
+# Persist versionCode across builds
+VERSION_FILE="$PROJECT_DIR/version_code.txt"
+if [ -f "$VERSION_FILE" ] && [ -s "$VERSION_FILE" ]; then
+    VER_CODE=$(( $(head -n 1 "$VERSION_FILE" | tr -cd '0-9') + 1 ))
+else
+    VER_CODE=1
+fi
+printf "%s\n" "$VER_CODE" > "$VERSION_FILE"
+VER_NAME="1.${VER_CODE}"
+
+echo -e "${C_INFO}🚀 Building ${C_BOLD}${APP_NAME}${C_RESET}${C_INFO} (v${VER_NAME}, code ${VER_CODE}, WebView APK) in${C_RESET} $(p "$PROJECT_DIR")${C_INFO}...${C_RESET}"
 
 # Step 0: SDK Check & Auto-Fetch
 step "0/9" "Verifying SDK files ($(p 'framework-res.apk') & $(p 'android.jar'))..."
@@ -177,16 +187,10 @@ fi
 echo -e "${C_OK}✔ SDK files verified.${C_RESET}"
 bar 1 10
 
-# Step 1: Workspace & Web Assets Prep
+# Step 1: Workspace & Web Assets Prep (keeps web2app.jks, icon.png, web/, and version_code.txt)
 step "1/9" "Preparing build workspace and web assets..."
 rm -rf "$PROJECT_DIR/src" "$PROJECT_DIR/res" "$PROJECT_DIR/build"
-mkdir -p "$PROJECT_DIR/web"
-mkdir -p "$PROJECT_DIR/src/com/my/webapp"
-mkdir -p "$PROJECT_DIR/res/values"
-mkdir -p "$PROJECT_DIR/res/mipmap-hdpi"
-mkdir -p "$PROJECT_DIR/build/obj"
-mkdir -p "$PROJECT_DIR/build/gen"
-mkdir -p "$PROJECT_DIR/build/assets"
+mkdir -p "$PROJECT_DIR/web" "$PROJECT_DIR/src/com/my/webapp" "$PROJECT_DIR/res/values" "$PROJECT_DIR/res/mipmap-hdpi" "$PROJECT_DIR/build/obj" "$PROJECT_DIR/build/gen" "$PROJECT_DIR/build/assets"
 
 if [ ! -f "$PROJECT_DIR/web/index.html" ]; then
     cat << 'WEB_DEFAULT' > "$PROJECT_DIR/web/index.html"
@@ -267,14 +271,14 @@ STRINGS
 echo -e "${C_OK}✔ strings.xml generated ($(C_BOLD)${APP_NAME}${C_RESET}).${C_RESET}"
 bar 4 10
 
-# Step 4: AndroidManifest.xml
+# Step 4: AndroidManifest.xml with dynamic versionCode
 step "4/9" "Writing manifest to $(p "$PROJECT_DIR/AndroidManifest.xml")..."
-cat << 'MANIFEST' > AndroidManifest.xml
+cat << MANIFEST > AndroidManifest.xml
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.my.webapp"
-    android:versionCode="1"
-    android:versionName="1.0">
+    android:versionCode="${VER_CODE}"
+    android:versionName="${VER_NAME}">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -296,7 +300,7 @@ cat << 'MANIFEST' > AndroidManifest.xml
     </application>
 </manifest>
 MANIFEST
-echo -e "${C_OK}✔ AndroidManifest.xml generated.${C_RESET}"
+echo -e "${C_OK}✔ AndroidManifest.xml generated (versionCode=${VER_CODE}).${C_RESET}"
 bar 5 10
 
 # Step 5: Java WebView Activity
@@ -380,14 +384,15 @@ else
 fi
 bar 8 10
 
-# Step 8: Sign APK
-step "8/9" "Signing APK with keystore..."
-if [ ! -f "build/key.jks" ]; then
-    echo -e "${C_INFO}🔑 Generating keystore at${C_RESET} $(p 'build/key.jks')${C_INFO}...${C_RESET}"
-    keytool -genkey -v -keystore build/key.jks -alias key -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Android, O=Android, C=US" >/dev/null 2>&1 || true
+# Step 8: Sign APK with persistent keystore
+step "8/9" "Signing APK with persistent keystore..."
+KEYSTORE_FILE="$PROJECT_DIR/web2app.jks"
+if [ ! -f "$KEYSTORE_FILE" ]; then
+    echo -e "${C_INFO}🔑 Generating persistent keystore at${C_RESET} $(p "$KEYSTORE_FILE")${C_INFO}...${C_RESET}"
+    keytool -genkey -v -keystore "$KEYSTORE_FILE" -alias key -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Android, O=Android, C=US" >/dev/null 2>&1
 fi
 
-apksigner sign --ks build/key.jks --ks-pass pass:123456 --min-sdk-version 21 --out WebApp.apk build/aligned.apk
+apksigner sign --ks "$KEYSTORE_FILE" --ks-pass pass:123456 --min-sdk-version 21 --out WebApp.apk build/aligned.apk
 echo -e "${C_OK}✔ Signed APK at $(p "$PROJECT_DIR/WebApp.apk").${C_RESET}"
 bar 9 10
 
