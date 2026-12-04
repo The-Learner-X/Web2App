@@ -255,7 +255,7 @@ bar 2 10
 # Step 2: App Icon
 step "2/9" "Checking app icon at $(p "$PROJECT_DIR/res/mipmap-hdpi/ic_launcher.png")..."
 if [ -f "$PROJECT_DIR/icon.png" ]; then
-    cp "$PROJECT_DIR/icon.png" res/mipmap-hdpi/ic_launcher.png
+    magick "$PROJECT_DIR/icon.png" -resize 72x72! res/mipmap-hdpi/ic_launcher.png
     echo -e "${C_OK}✔ Applied custom icon from $(p 'icon.png').${C_RESET}"
 elif [ ! -f "res/mipmap-hdpi/ic_launcher.png" ]; then
     magick -size 72x72 xc:'#0f172a' -fill '#38bdf8' -gravity center -pointsize 32 -draw "text 0,0 'W'" res/mipmap-hdpi/ic_launcher.png
@@ -487,7 +487,13 @@ pick_file_interactive() {
     echo -e "\n\${C_INFO}🔎 Interactive File Search\${C_RESET} (\${C_WARN}pattern: \${pattern}\${C_RESET})"
     read -r -p "\$(echo -e "\${C_BOLD}Enter filename keyword (or press Enter to list recent matches): \${C_RESET}")" query
 
-    if [ -n "\$query" ]; then
+    if [ "\$pattern" = "img" ]; then
+        if [ -n "\$query" ]; then
+            mapfile -t matches < <(find "\$search_root" /sdcard -maxdepth 5 -type f \( -iname "*\${query}*.png" -o -iname "*\${query}*.jpg" -o -iname "*\${query}*.jpeg" \) 2>/dev/null | head -n 15 || true)
+        else
+            mapfile -t matches < <(find "\$search_root" /sdcard -maxdepth 4 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" \) 2>/dev/null | head -n 15 || true)
+        fi
+    elif [ -n "\$query" ]; then
         mapfile -t matches < <(find "\$search_root" /sdcard -maxdepth 5 -iname "*\${query}*\${pattern}" 2>/dev/null | head -n 15 || true)
     else
         mapfile -t matches < <(find "\$search_root" /sdcard -maxdepth 4 -iname "*\${pattern}" 2>/dev/null | head -n 15 || true)
@@ -650,7 +656,7 @@ main_file_edits_menu() {
         echo -e "  \${C_BOLD}A)\${C_RESET} Edit AndroidManifest"
         echo -e "  \${C_BOLD}B)\${C_RESET} WebView Activity (.java)"
         echo -e "  \${C_BOLD}C)\${C_RESET} Web files (.html / .css / .js)"
-        echo -e "  \${C_BOLD}D)\${C_RESET} Change icon (.png)"
+        echo -e "  \${C_BOLD}D)\${C_RESET} Change icon (.png / .jpg)"
         echo -e "  \${C_BOLD}E)\${C_RESET} Create new file (AndroidManifest / HTML / Activity)"
         echo -e "  \${C_BOLD}F)\${C_RESET} Change app name"
         echo -e "  \${C_BOLD}0)\${C_RESET} Back to main menu"
@@ -691,11 +697,11 @@ main_file_edits_menu() {
                 fi
                 ;;
             D)
-                if pick_file_interactive ".png" "\$PROJECT_DIR"; then
-                    cp "\$SELECTED_FILE" "\$PROJECT_DIR/icon.png"
+                if pick_file_interactive "img" "\$PROJECT_DIR"; then
                     mkdir -p "\$PROJECT_DIR/res/mipmap-hdpi"
-                    cp "\$SELECTED_FILE" "\$PROJECT_DIR/res/mipmap-hdpi/ic_launcher.png"
-                    echo -e "\${C_OK}✔ Updated app icon \$(p "\$PROJECT_DIR/icon.png") from \$(p "\$SELECTED_FILE").\${C_RESET}"
+                    magick "\$SELECTED_FILE" -resize 72x72! "\$PROJECT_DIR/icon.png"
+                    cp "\$PROJECT_DIR/icon.png" "\$PROJECT_DIR/res/mipmap-hdpi/ic_launcher.png"
+                    echo -e "\${C_OK}✔ Updated app icon from \$(p "\$SELECTED_FILE") -> \$(p "\$PROJECT_DIR/res/mipmap-hdpi/ic_launcher.png").\${C_RESET}"
                 fi
                 ;;
             E)
