@@ -413,12 +413,22 @@ bar 8 10
 # Step 8: Sign APK with persistent keystore
 step "8/9" "Signing APK with persistent keystore..."
 KEYSTORE_FILE="$PROJECT_DIR/web2app.jks"
+KEY_ALIAS="key"
+KEY_PASS="123456"
 if [ ! -f "$KEYSTORE_FILE" ]; then
     echo -e "${C_INFO}🔑 Generating persistent keystore at${C_RESET} $(p "$KEYSTORE_FILE")${C_INFO}...${C_RESET}"
-    keytool -genkey -v -keystore "$KEYSTORE_FILE" -alias key -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Android, O=Android, C=US" >/dev/null 2>&1
+    keytool -genkeypair -v -keystore "$KEYSTORE_FILE" \
+        -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+        -storepass "$KEY_PASS" -keypass "$KEY_PASS" \
+        -dname "CN=Web2App, OU=Dev, O=Local, L=Pune, S=MH, C=IN" >/dev/null 2>&1
 fi
 
-apksigner sign --ks "$KEYSTORE_FILE" --ks-pass pass:123456 --min-sdk-version 21 --out WebApp.apk build/aligned.apk
+apksigner sign --ks "$KEYSTORE_FILE" \
+    --ks-pass "pass:$KEY_PASS" \
+    --key-pass "pass:$KEY_PASS" \
+    --ks-key-alias "$KEY_ALIAS" \
+    --min-sdk-version 21 \
+    --out WebApp.apk build/aligned.apk
 echo -e "${C_OK}✔ Signed APK at $(p "$PROJECT_DIR/WebApp.apk").${C_RESET}"
 bar 9 10
 
