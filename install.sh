@@ -32,6 +32,9 @@ step() { echo -e "\n${C_STEP}▶ [$1]${C_RESET} ${C_BOLD}$2${C_RESET}"; }
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
+REPO_SLUG="$(basename "$PROJECT_DIR" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')"
+REPO_SLUG="${REPO_SLUG:-webapp}"
+printf "%s\n" "$PROJECT_DIR" > "$HOME/.web2app_last_dir"
 
 echo -e "\n${C_STEP}▶ Installing Tool${C_RESET} ${C_INFO}— Updating & upgrading Termux packages in${C_RESET} $(p "$PROJECT_DIR")${C_INFO}...${C_RESET}"
 pkg update -y && pkg upgrade -y
@@ -134,6 +137,7 @@ step() { echo -e "\n${C_STEP}▶ [$1]${C_RESET} ${C_BOLD}$2${C_RESET}"; }
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
+printf "%s\n" "$PROJECT_DIR" > "$HOME/.web2app_last_dir"
 
 if [ -f "$PROJECT_DIR/app_name.txt" ] && [ -s "$PROJECT_DIR/app_name.txt" ]; then
     APP_NAME="$(head -n 1 "$PROJECT_DIR/app_name.txt")"
@@ -144,6 +148,12 @@ else
     APP_NAME="Web App"
 fi
 
+if [ -f "$PROJECT_DIR/apk_prefix.txt" ] && [ -s "$PROJECT_DIR/apk_prefix.txt" ]; then
+    APK_PREFIX="$(head -n 1 "$PROJECT_DIR/apk_prefix.txt" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')"
+fi
+APK_PREFIX="${APK_PREFIX:-$(basename "$PROJECT_DIR" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')}"
+APK_PREFIX="${APK_PREFIX:-webapp}"
+
 # Persist versionCode across builds
 VERSION_FILE="$PROJECT_DIR/version_code.txt"
 if [ -f "$VERSION_FILE" ] && [ -s "$VERSION_FILE" ]; then
@@ -153,8 +163,9 @@ else
 fi
 printf "%s\n" "$VER_CODE" > "$VERSION_FILE"
 VER_NAME="1.${VER_CODE}"
+APK_NAME="${APK_PREFIX}.${VER_CODE}.${VER_CODE}.apk"
 
-echo -e "${C_INFO}🚀 Building ${C_BOLD}${APP_NAME}${C_RESET}${C_INFO} (v${VER_NAME}, code ${VER_CODE}, WebView APK) in${C_RESET} $(p "$PROJECT_DIR")${C_INFO}...${C_RESET}"
+echo -e "${C_INFO}🚀 Building ${C_BOLD}${APP_NAME}${C_RESET}${C_INFO} (v${VER_NAME}, code ${VER_CODE}, -> ${APK_NAME}) in${C_RESET} $(p "$PROJECT_DIR")${C_INFO}...${C_RESET}"
 
 # Step 0: SDK Check & Auto-Fetch
 step "0/9" "Verifying SDK files ($(p 'framework-res.apk') & $(p 'android.jar'))..."
@@ -347,6 +358,8 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
+        settings.setAllowFileAccessFromFileURLs(true);
+        settings.setAllowUniversalAccessFromFileURLs(true);
 
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
@@ -373,7 +386,7 @@ bar 6 10
 
 # Step 6: Compile & Link Resources + Java -> DEX + Assets
 step "6/9" "Compiling resources, assets, Java classes & DEX bytecode..."
-rm -f WebApp.apk
+rm -f "$APK_NAME"
 
 aapt2 compile --dir res -o build/resources.zip
 aapt2 link -o build/unaligned.apk -I framework-res.apk --manifest AndroidManifest.xml build/resources.zip --java build/gen
@@ -414,7 +427,8 @@ bar 8 10
 step "8/9" "Signing APK with persistent keystore..."
 KEYSTORE_FILE="$PROJECT_DIR/web2app.jks"
 KEY_ALIAS="key"
-KEY_PASS="123456"
+KEY_PASS="The-Learner-X"
+
 if [ ! -f "$KEYSTORE_FILE" ]; then
     echo -e "${C_INFO}🔑 Generating persistent keystore at${C_RESET} $(p "$KEYSTORE_FILE")${C_INFO}...${C_RESET}"
     keytool -genkeypair -v -keystore "$KEYSTORE_FILE" \
@@ -428,17 +442,17 @@ apksigner sign --ks "$KEYSTORE_FILE" \
     --key-pass "pass:$KEY_PASS" \
     --ks-key-alias "$KEY_ALIAS" \
     --min-sdk-version 21 \
-    --out WebApp.apk build/aligned.apk
-echo -e "${C_OK}✔ Signed APK at $(p "$PROJECT_DIR/WebApp.apk").${C_RESET}"
+    --out "$APK_NAME" build/aligned.apk
+echo -e "${C_OK}✔ Signed APK at $(p "$PROJECT_DIR/$APK_NAME").${C_RESET}"
 bar 9 10
 
 # Step 9: Export APK
 step "9/9" "Exporting APK to storage..."
 if [ -d "/sdcard/Download" ]; then
-    cp WebApp.apk /sdcard/Download/WebApp.apk
-    echo -e "\n${C_OK}=== SUCCESS!${C_RESET} $(p "$PROJECT_DIR/WebApp.apk") ${C_OK}saved to${C_RESET} $(p '/sdcard/Download/WebApp.apk') ${C_OK}===${C_RESET}"
+    cp "$APK_NAME" "/sdcard/Download/$APK_NAME"
+    echo -e "\n${C_OK}=== SUCCESS!${C_RESET} $(p "$PROJECT_DIR/$APK_NAME") ${C_OK}saved to${C_RESET} $(p "/sdcard/Download/$APK_NAME") ${C_OK}===${C_RESET}"
 else
-    echo -e "\n${C_OK}=== SUCCESS!${C_RESET} $(p "$PROJECT_DIR/WebApp.apk") ${C_OK}built ===${C_RESET}"
+    echo -e "\n${C_OK}=== SUCCESS!${C_RESET} $(p "$PROJECT_DIR/$APK_NAME") ${C_OK}built ===${C_RESET}"
 fi
 bar 10 10
 BUILD_EOF
@@ -456,11 +470,57 @@ C_OK='\033[1;32m'
 C_WARN='\033[1;33m'
 C_ERR='\033[1;31m'
 
-p() { echo -e "${C_PATH}$1${C_RESET}"; }
+p() { echo -e "\${C_PATH}\$1\${C_RESET}"; }
 
 PROJECT_DIR="${PROJECT_DIR}"
-[ -d "\$PWD/web" ] || [ -f "\$PWD/build.sh" ] && PROJECT_DIR="\$PWD"
+if [ -d "\$PWD/web" ] || [ -f "\$PWD/build.sh" ]; then
+    PROJECT_DIR="\$PWD"
+elif [ -f "\$HOME/.web2app_last_dir" ] && [ -d "\$(cat "\$HOME/.web2app_last_dir")" ]; then
+    PROJECT_DIR="\$(cat "\$HOME/.web2app_last_dir")"
+fi
 cd "\$PROJECT_DIR"
+printf "%s\n" "\$PROJECT_DIR" > "\$HOME/.web2app_last_dir"
+
+generate_new_keystore() {
+    local ks_file="\$PROJECT_DIR/web2app.jks"
+    echo -e "\n\${C_STEP}▶ [3] Generate / Replace Persistent Keystore\${C_RESET}"
+
+    if [ -f "\$ks_file" ]; then
+        echo -e "\${C_WARN}⚠️ Existing keystore found at \$(p "\$ks_file").\${C_RESET}"
+        echo -e "\${C_WARN}   Replacing it means future APKs cannot overwrite an already-installed APK without uninstalling first.\${C_RESET}"
+        read -r -p "\$(echo -e "\${C_BOLD}Overwrite existing web2app.jks? [y/N]: \${C_RESET}")" confirm
+        if [[ ! "\$confirm" =~ ^[Yy]\$ ]]; then
+            echo -e "\${C_INFO}Cancelled. Keeping existing keystore.\${C_RESET}"
+            return 0
+        fi
+        rm -f "\$ks_file"
+    fi
+
+    read -r -p "\$(echo -e "\${C_BOLD}Key alias [default: key]: \${C_RESET}")" new_alias
+    new_alias="\${new_alias:-key}"
+
+    read -r -p "\$(echo -e "\${C_BOLD}Keystore password (min 6 chars) [default: The-Learner-X]: \${C_RESET}")" new_pass
+    new_pass="\${new_pass:-The-Learner-X}"
+
+    if [ "\${#new_pass}" -lt 6 ]; then
+        echo -e "\${C_ERR}❌ Password must be at least 6 characters.\${C_RESET}"
+        return 1
+    fi
+
+    echo -e "\${C_INFO}🔑 Generating PKCS12 keystore at \$(p "\$ks_file")...\${C_RESET}"
+    keytool -genkeypair -v -keystore "\$ks_file" \
+        -alias "\$new_alias" -keyalg RSA -keysize 2048 -validity 10000 \
+        -storepass "\$new_pass" -keypass "\$new_pass" \
+        -dname "CN=Web2App, OU=Dev, O=Local, L=Pune, S=MH, C=IN" >/dev/null 2>&1
+
+    if [ -f "\$PROJECT_DIR/build.sh" ]; then
+        sed -i -E "s|^KEY_ALIAS=.*|KEY_ALIAS=\"\${new_alias}\"|" "\$PROJECT_DIR/build.sh"
+        sed -i -E "s|^KEY_PASS=.*|KEY_PASS=\"\${new_pass}\"|" "\$PROJECT_DIR/build.sh"
+        echo -e "\${C_OK}✔ Synced KEY_ALIAS and KEY_PASS into \$(p "\$PROJECT_DIR/build.sh").\${C_RESET}"
+    fi
+
+    echo -e "\${C_OK}✔ Keystore generated at \$(p "\$ks_file") (alias: \${new_alias}).\${C_RESET}"
+}
 
 change_app_name() {
     local current_name="Web App"
@@ -635,6 +695,7 @@ package com.my.webapp;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -643,7 +704,12 @@ public class \${act_name} extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         WebView wv = new WebView(this);
-        wv.getSettings().setJavaScriptEnabled(true);
+        WebSettings settings = wv.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccessFromFileURLs(true);
+        settings.setAllowUniversalAccessFromFileURLs(true);
         wv.setWebViewClient(new WebViewClient());
         setContentView(wv);
         wv.loadUrl("file:///android_asset/index.html");
@@ -736,9 +802,10 @@ while true; do
     echo -e "\${C_INFO}=========================================\${C_RESET}"
     echo -e "  \${C_BOLD}1)\${C_RESET} Main file edits or create new file (A-F)"
     echo -e "  \${C_BOLD}2)\${C_RESET} Compile app now (\$(p './build.sh'))"
-    echo -e "  \${C_BOLD}3)\${C_RESET} Show ready message"
-    echo -e "  \${C_BOLD}4)\${C_RESET} Exit"
-    read -r -p "\$(echo -e "\${C_BOLD}Select option [1-4]: \${C_RESET}")" menu_opt
+    echo -e "  \${C_BOLD}3)\${C_RESET} Generate / Replace Keystore (\$(p 'web2app.jks'))"
+    echo -e "  \${C_BOLD}4)\${C_RESET} Show ready message"
+    echo -e "  \${C_BOLD}5)\${C_RESET} Exit"
+    read -r -p "\$(echo -e "\${C_BOLD}Select option [1-5]: \${C_RESET}")" menu_opt
 
     case "\$menu_opt" in
         1)
@@ -748,15 +815,18 @@ while true; do
             "\$PROJECT_DIR/build.sh"
             ;;
         3)
+            generate_new_keystore
+            ;;
+        4)
             echo -e "\n\${C_INFO}=========================================\${C_RESET}"
             echo -e " \${C_OK}Tool install succesfully now run \"./build.sh\" to compile app\${C_RESET}"
             echo -e "\${C_INFO}=========================================\${C_RESET}"
             ;;
-        4)
+        5)
             break
             ;;
         *)
-            echo -e "\${C_WARN}⚠️ Please enter a number between 1 and 4.\${C_RESET}"
+            echo -e "\${C_WARN}⚠️ Please enter a number between 1 and 5.\${C_RESET}"
             ;;
     esac
 done
